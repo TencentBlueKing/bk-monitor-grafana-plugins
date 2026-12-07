@@ -5,6 +5,7 @@ import {
   MutableDataFrame,
   type TraceSpanRow,
 } from '@grafana/data';
+
 import type { JaegerResponse, Span, TraceLog, TraceProcess, TraceResponse } from './types';
 
 export function createTraceFrame(data: TraceResponse): DataFrame {
@@ -99,10 +100,8 @@ export function createTableFrame(
       preferredVisualisationType: 'table',
     },
   });
-  // Show the most recent traces
-  const traceData = data.sort((a, b) => b?.start_time! - a?.start_time!);
-
-  for (const trace of traceData) {
+  // 列表接口在截取 Limit 前完成排序，表格应保留其返回顺序。
+  for (const trace of data) {
     frame.add({
       ...trace,
       start_time: trace.start_time! / 1000,
