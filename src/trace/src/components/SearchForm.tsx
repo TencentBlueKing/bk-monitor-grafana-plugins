@@ -1,13 +1,14 @@
 import { css } from '@emotion/css';
-import type { SelectableValue } from '@grafana/data';
-import { fuzzyMatch, InlineField, InlineFieldRow, Input, Select } from '@grafana/ui';
+import { getTemplateSrv } from '@grafana/runtime';
+import { fuzzyMatch, InlineField, InlineFieldRow, Input, RadioButtonGroup, Select } from '@grafana/ui';
+import { t } from 'common/utils/utils';
 import React, { useCallback, useEffect, useState } from 'react';
 
-import type TraceDatasource from '../datasource';
-import type { TraceQuery } from '../types';
+import { DEFAULT_TRACE_SORT, type TraceQuery, type TraceSortDirection, type TraceSortField } from '../types';
 import { transformToLogfmt } from '../util';
-import { t } from 'common/utils/utils';
-import { getTemplateSrv } from '@grafana/runtime';
+
+import type TraceDatasource from '../datasource';
+import type { SelectableValue } from '@grafana/data';
 
 const durationPlaceholder = 'e.g. 1.2s, 100ms, 500us';
 
@@ -97,9 +98,9 @@ export function SearchForm({ datasource, query, onChange }: Props) {
             menuPlacement='bottom'
             options={serviceOptions}
             placeholder='Select a service'
-            isMulti
             value={query.service || undefined}
             isClearable
+            isMulti
             onChange={v => {
               onChange({
                 ...query,
@@ -119,7 +120,6 @@ export function SearchForm({ datasource, query, onChange }: Props) {
         >
           <Select
             allowCustomValue={true}
-            isMulti
             aria-label={'select-spans-name'}
             inputId='spans'
             isLoading={isLoading.spans}
@@ -128,6 +128,7 @@ export function SearchForm({ datasource, query, onChange }: Props) {
             placeholder='Select an spans'
             value={query.spans || undefined}
             isClearable
+            isMulti
             onChange={v =>
               onChange({
                 ...query,
@@ -200,6 +201,40 @@ export function SearchForm({ datasource, query, onChange }: Props) {
       </InlineFieldRow>
       <InlineFieldRow>
         <InlineField
+          label={t('排序字段')}
+          labelWidth={14}
+          grow
+        >
+          <Select<TraceSortField>
+            options={[
+              { label: t('开始时间'), value: 'min_start_time' },
+              { label: t('Trace 耗时'), value: 'trace_duration' },
+              { label: t('Span 数'), value: 'span_count' },
+            ]}
+            aria-label={t('排序字段')}
+            value={query.sortField ?? DEFAULT_TRACE_SORT.field}
+            onChange={option => onChange({ ...query, sortField: option.value })}
+          />
+        </InlineField>
+      </InlineFieldRow>
+      <InlineFieldRow>
+        <InlineField
+          label={t('排序方向')}
+          labelWidth={14}
+        >
+          <RadioButtonGroup<TraceSortDirection>
+            options={[
+              { label: t('升序'), value: 'asc' },
+              { label: t('降序'), value: 'desc' },
+            ]}
+            aria-label={t('排序方向')}
+            value={query.sortDirection ?? DEFAULT_TRACE_SORT.direction}
+            onChange={sortDirection => onChange({ ...query, sortDirection })}
+          />
+        </InlineField>
+      </InlineFieldRow>
+      <InlineFieldRow>
+        <InlineField
           label='Limit'
           labelWidth={14}
           tooltip='Maximum number of returned results, default is 10'
@@ -208,9 +243,9 @@ export function SearchForm({ datasource, query, onChange }: Props) {
           <Input
             id='limit'
             name='limit'
+            placeholder='e.g. 10'
             type='number'
             value={query.limit || ''}
-            placeholder='e.g. 10'
             onChange={v =>
               onChange({
                 ...query,

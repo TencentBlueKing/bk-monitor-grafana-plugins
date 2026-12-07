@@ -54,6 +54,10 @@ export type TraceResponse = {
   traceID: string;
 };
 
+export type TraceSortField = 'min_start_time' | 'span_count' | 'trace_duration';
+export type TraceSortDirection = 'asc' | 'desc';
+export const DEFAULT_TRACE_SORT = { field: 'min_start_time', direction: 'desc' } as const;
+
 export type TraceQuery = {
   // undefined means the old behavior, showing only trace ID input
   queryType?: JaegerQueryType;
@@ -65,6 +69,8 @@ export type TraceQuery = {
   tags?: string;
   min_duration?: string;
   max_duration?: string;
+  sortField?: TraceSortField;
+  sortDirection?: TraceSortDirection;
   limit?: number;
 } & DataQuery;
 
@@ -89,6 +95,6 @@ export type JaegerServiceDependency = {
 
 export type FilterParam = {
   key: string;
-  value: (string | boolean)[];
+  value: (boolean | string)[];
   operator: string;
 };

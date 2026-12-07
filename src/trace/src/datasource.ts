@@ -8,21 +8,22 @@ import {
   type ScopedVars,
 } from '@grafana/data';
 import { type BackendSrvRequest, getBackendSrv, getTemplateSrv } from '@grafana/runtime';
+import { random, t } from 'common/utils/utils';
 import { identity, pick, pickBy } from 'lodash';
 import { lastValueFrom, type Observable, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 import { createTableFrame, createTraceFrame } from './responseTransform';
-import type { TraceQuery } from './types';
+import { DEFAULT_TRACE_SORT, type TraceQuery } from './types';
 import { convertTagsFilters } from './util';
+
 import type { QueryOption } from './types/config';
-import { random } from 'common/utils/utils';
 import type { IApplication, TraceResponse } from './types/trace';
 export enum QueryUrl {
-  list_application = 'apm/list_application_info/',
-  load_options = 'apm/get_field_option_values/',
-  list_trace = 'apm/list_trace/',
   get_trace_detail = 'apm/trace_detail/',
+  list_application = 'apm/list_application_info/',
+  list_trace = 'apm/list_trace/',
+  load_options = 'apm/get_field_option_values/',
   testAndSaveUrl = '',
 }
 
@@ -123,10 +124,12 @@ export default class TraceDatasource extends DataSourceApi<TraceQuery, QueryOpti
     // remove empty properties
     const traceQuery = pickBy(traceInterpolated, identity);
     return this.request<{
+      type?: 'origin' | 'pre_calculation';
       data: TraceResponse[];
     }>(QueryUrl.list_trace, {
       data: {
-        ...this.getTimeRange(),
+        start_time: options.range.from.unix(),
+        end_time: options.range.to.unix(),
         app_name: getTemplateSrv().replace(target.app_name, options.scopedVars),
         bk_biz_id: this.bizId,
         filters: [
@@ -137,15 +140,28 @@ export default class TraceDatasource extends DataSourceApi<TraceQuery, QueryOpti
           ...convertTagsFilters(traceQuery.tags?.toString()),
         ],
         limit: traceQuery.limit,
+        sort: [
+          `${target.sortField ?? DEFAULT_TRACE_SORT.field} ${target.sortDirection ?? DEFAULT_TRACE_SORT.direction}`,
+        ],
         min_duration: traceQuery.min_duration,
         max_duration: traceQuery.max_duration,
       },
       method: 'POST',
     }).pipe(
       map(data => {
-        return {
-          data: [createTableFrame(app_name, data?.data || [], this.instanceSettings)],
-        };
+        const frame = createTableFrame(app_name, data?.data || [], this.instanceSettings);
+        if (data?.type === 'origin') {
+          frame.meta = {
+            ...frame.meta,
+            notices: [
+              {
+                severity: 'warning',
+                text: t('当前结果来自原始 Span 查询，未按所选条件排序，无法保证返回整个时间范围内排名靠前的 Trace。'),
+              },
+            ],
+          };
+        }
+        return { data: [frame] };
       }),
     );
   }
