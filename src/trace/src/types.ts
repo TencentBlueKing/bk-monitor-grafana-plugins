@@ -65,6 +65,7 @@ export type TraceQuery = {
   tags?: string;
   min_duration?: string;
   max_duration?: string;
+  sortBy?: 'start_time' | 'trace_duration';
   limit?: number;
 } & DataQuery;
 

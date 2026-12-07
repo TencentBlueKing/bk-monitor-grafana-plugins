@@ -1,6 +1,6 @@
 import { css } from '@emotion/css';
 import type { SelectableValue } from '@grafana/data';
-import { fuzzyMatch, InlineField, InlineFieldRow, Input, Select } from '@grafana/ui';
+import { fuzzyMatch, InlineField, InlineFieldRow, Input, RadioButtonGroup, Select } from '@grafana/ui';
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type TraceDatasource from '../datasource';
@@ -195,6 +195,21 @@ export function SearchForm({ datasource, query, onChange }: Props) {
                 max_duration: v.currentTarget.value,
               })
             }
+          />
+        </InlineField>
+      </InlineFieldRow>
+      <InlineFieldRow>
+        <InlineField
+          label={t('排序方式')}
+          labelWidth={14}
+        >
+          <RadioButtonGroup<NonNullable<TraceQuery['sortBy']>>
+            options={[
+              { value: 'start_time', label: t('最近开始优先') },
+              { value: 'trace_duration', label: t('耗时最长优先') },
+            ]}
+            value={query.sortBy ?? 'start_time'}
+            onChange={sortBy => onChange({ ...query, sortBy })}
           />
         </InlineField>
       </InlineFieldRow>

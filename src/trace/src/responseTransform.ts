@@ -5,7 +5,7 @@ import {
   MutableDataFrame,
   type TraceSpanRow,
 } from '@grafana/data';
-import type { JaegerResponse, Span, TraceLog, TraceProcess, TraceResponse } from './types';
+import type { JaegerResponse, Span, TraceLog, TraceProcess, TraceQuery, TraceResponse } from './types';
 
 export function createTraceFrame(data: TraceResponse): DataFrame {
   const spans = data.spans.map(s => toSpanRow(s, data.processes));
@@ -65,6 +65,7 @@ export function createTableFrame(
   appName: string,
   data: TraceResponse[],
   instanceSettings: DataSourceInstanceSettings,
+  sortBy: TraceQuery['sortBy'],
 ): DataFrame {
   const frame = new MutableDataFrame({
     fields: [
@@ -99,8 +100,7 @@ export function createTableFrame(
       preferredVisualisationType: 'table',
     },
   });
-  // Show the most recent traces
-  const traceData = data.sort((a, b) => b?.start_time! - a?.start_time!);
+  const traceData = sortBy === 'trace_duration' ? data : [...data].sort((a, b) => b.start_time! - a.start_time!);
 
   for (const trace of traceData) {
     frame.add({

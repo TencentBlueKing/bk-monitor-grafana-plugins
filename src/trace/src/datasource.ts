@@ -16,7 +16,7 @@ import { createTableFrame, createTraceFrame } from './responseTransform';
 import type { TraceQuery } from './types';
 import { convertTagsFilters } from './util';
 import type { QueryOption } from './types/config';
-import { random } from 'common/utils/utils';
+import { random, t } from 'common/utils/utils';
 import type { IApplication, TraceResponse } from './types/trace';
 export enum QueryUrl {
   list_application = 'apm/list_application_info/',
@@ -122,7 +122,9 @@ export default class TraceDatasource extends DataSourceApi<TraceQuery, QueryOpti
     ]);
     // remove empty properties
     const traceQuery = pickBy(traceInterpolated, identity);
+    const longestFirst = target.sortBy === 'trace_duration';
     return this.request<{
+      type?: string;
       data: TraceResponse[];
     }>(QueryUrl.list_trace, {
       data: {
@@ -136,6 +138,7 @@ export default class TraceDatasource extends DataSourceApi<TraceQuery, QueryOpti
           }),
           ...convertTagsFilters(traceQuery.tags?.toString()),
         ],
+        sort: longestFirst ? ['trace_duration desc'] : undefined,
         limit: traceQuery.limit,
         min_duration: traceQuery.min_duration,
         max_duration: traceQuery.max_duration,
@@ -143,8 +146,11 @@ export default class TraceDatasource extends DataSourceApi<TraceQuery, QueryOpti
       method: 'POST',
     }).pipe(
       map(data => {
+        if (longestFirst && data?.type === 'origin' && data.data?.length) {
+          throw new Error(t('当前查询使用原始 Span 数据，耗时最长优先仅支持预计算 Trace。'));
+        }
         return {
-          data: [createTableFrame(app_name, data?.data || [], this.instanceSettings)],
+          data: [createTableFrame(app_name, data?.data || [], this.instanceSettings, target.sortBy)],
         };
       }),
     );
